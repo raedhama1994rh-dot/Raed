@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>  </title>
+    <style>
+        :root { --primary: #2c3e50; --syria-red: #CE1126; --syria-green: #007A3D; --gold: #c5a021; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f4f6f8; margin: 0; padding: 15px; text-align: center; }
+        .app-container { max-width: 450px; margin: auto; }
+        
+        .header { background: #fff; padding: 15px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 15px; }
+        .card { background: #fff; border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); overflow: hidden; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { font-size: 11px; color: #888; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+        td { padding: 12px 5px; font-weight: bold; font-size: 17px; }
+        
+        .buy { color: var(--syria-green); }
+        .sell { color: var(--syria-red); }
+        .currency-name { text-align: right; color: var(--primary); font-size: 14px; }
+
+        input, select { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 16px; }
+        .calc-box { background: #f9fdfa; border: 1px dashed var(--syria-green); padding: 15px; border-radius: 10px; font-weight: bold; }
+        .old-new-calc { background: #fffcf0; border: 1px dashed var(--gold); }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">
+        <h3 style="margin:0">   </h3>
+        <small id="last-update" style="color: #999;"> ...</small>
+    </div>
+
+    <div class="card">
+        <table>
+            <thead>
+                <tr>
+                    <th style="text-align: right;"></th>
+                    <th></th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td class="currency-name"> </td><td class="buy" id="usd-buy">...</td><td class="sell" id="usd-sell">...</td></tr>
+                <tr><td class="currency-name">  </td><td class="buy" id="try-buy">...</td><td class="sell" id="try-sell">...</td></tr>
+                <tr><td class="currency-name"> </td><td class="buy" id="eur-buy">...</td><td class="sell" id="eur-sell">...</td></tr>
+                <tr style="background: #fffdf5;"><td class="currency-name" style="color: var(--gold);">  21 </td><td class="buy" id="g21-buy">...</td><td class="sell" id="g21-sell">...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h4 style="margin-top:0">  </h4>
+        <input type="number" id="conv-input" placeholder=" ..." oninput="convert()">
+        <select id="conv-type" onchange="convert()">
+            <option value="usd_syp">   </option>
+            <option value="try_syp">   </option>
+            <option value="syp_usd">   </option>
+        </select>
+        <div class="calc-box" id="conv-result">: 0 .</div>
+    </div>
+
+    <div class="card old-new-calc">
+        <h4 style="margin-top:0">  (  )</h4>
+        <p style="font-size: 11px; margin-bottom: 5px;">    (1   = 100  )</p>
+        <input type="number" id="old-input" placeholder=" ..." oninput="revalue()">
+        <div class="calc-box" id="new-result" style="color:var(--gold); border-color:var(--gold)"> : 0 .</div>
+    </div>
+</div>
+
+<script>
+    //      
+    let liveRates = { usd: 13400, try: 294, eur: 15650, g21: 1760000 };
+
+    async function fetchData() {
+        try {
+            //   
+            const res = await fetch('https://open.er-api.com/v6/latest/USD');
+            const data = await res.json();
+            
+            //     
+            const globalSyp = data.rates.SYP < 1000 ? 13400 : data.rates.SYP;
+            
+            liveRates.usd = globalSyp;
+            liveRates.try = globalSyp / data.rates.TRY;
+            liveRates.eur = globalSyp / data.rates.EUR;
+
+            // ---    ---
+            //     (XAU)         
+            // : (  / 31.1) *   (0.875  21) *   
+            // :  API     XAU       2350$
+            const goldOunceUsd = 2350; 
+            const goldGram24 = goldOunceUsd / 31.1;
+            const goldGram21 = goldGram24 * 0.875;
+            liveRates.g21 = goldGram21 * globalSyp;
+
+            //  
+            document.getElementById('usd-buy').innerText = Math.floor(liveRates.usd).toLocaleString();
+            document.getElementById('usd-sell').innerText = Math.floor(liveRates.usd + 100).toLocaleString();
+            
+            document.getElementById('try-buy').innerText = Math.floor(liveRates.try).toLocaleString();
+            document.getElementById('try-sell').innerText = Math.floor(liveRates.try + 3).toLocaleString();
+
+            document.getElementById('eur-buy').innerText = Math.floor(liveRates.eur).toLocaleString();
+            document.getElementById('eur-sell').innerText = Math.floor(liveRates.eur + 150).toLocaleString();
+
+            document.getElementById('g21-buy').innerText = Math.floor(liveRates.g21).toLocaleString();
+            document.getElementById('g21-sell').innerText = Math.floor(liveRates.g21 + 15000).toLocaleString();
+            
+            document.getElementById('last-update').innerText = ": " + new Date().toLocaleTimeString('ar-SY');
+            convert();
+        } catch (e) { 
+            console.log("Data fetch error"); 
+        }
+    }
+
+    function convert() {
+        const val = document.getElementById('conv-input').value;
+        const type = document.getElementById('conv-type').value;
+        const resDiv = document.getElementById('conv-result');
+        
+        if (type === "usd_syp") resDiv.innerText = `: ${(val * liveRates.usd).toLocaleString()} .`;
+        if (type === "try_syp") resDiv.innerText = `: ${(val * liveRates.try).toLocaleString()} .`;
+        if (type === "syp_usd") resDiv.innerText = `: ${(val / liveRates.usd).toFixed(2)} `;
+    }
+
+    function revalue() {
+        const val = document.getElementById('old-input').value;
+        const newVal = val / 100; 
+        document.getElementById('new-result').innerText = ` : ${newVal.toLocaleString()} . ()`;
+    }
+
+    fetchData();
+    setInterval(fetchData, 60000); 
+</script>
+
+</body>
+</html>
